@@ -8755,6 +8755,28 @@ def test_integrate(use_dask) -> None:
         da.integrate("x2d")
 
 
+@pytest.mark.parametrize("dtype", [np.int8, np.uint8, np.int16, np.bool_])
+@pytest.mark.parametrize("cumulative", [False, True])
+def test_integrate_small_dtypes(use_dask, dtype, cumulative) -> None:
+    # neighbouring samples must not be added in the (small) dtype of the data
+    values = (
+        np.array([100, 120, 110, 90, 127]) if dtype != np.bool_ else [1, 1, 0, 1, 1]
+    )
+    da = xr.DataArray(
+        np.array(values, dtype=dtype), dims="x", coords={"x": np.arange(5.0)}
+    )
+    expected = da.astype(float)
+    if use_dask:
+        da = da.chunk({"x": 2})
+
+    method = "cumulative_integrate" if cumulative else "integrate"
+    actual = getattr(da, method)("x")
+    assert actual.dtype == np.float64
+    assert_allclose(actual.compute(), getattr(expected, method)("x"))
+    if not cumulative:
+        assert float(actual) == pytest.approx(np.trapezoid(expected.values))
+
+
 @requires_scipy
 def test_cumulative_integrate(use_dask) -> None:
     rs = np.random.default_rng(43)

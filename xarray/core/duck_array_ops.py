@@ -217,6 +217,18 @@ def notnull(data):
     return ~isnull(data)
 
 
+def _promote_for_trapezoid(y, dx):
+    """Promote integer and boolean ``y`` to floating point.
+
+    The trapezoidal rule adds neighbouring samples before scaling them by the
+    (floating point) spacing, so for small integer dtypes the sum could wrap
+    around, and for booleans it would be a logical "or".
+    """
+    if y.dtype.kind in "iub":
+        y = y.astype(np.result_type(y.dtype, (dx * 0.5).dtype))
+    return y
+
+
 def trapz(y, x, axis):
     if axis < 0:
         axis = y.ndim + axis
@@ -225,6 +237,7 @@ def trapz(y, x, axis):
     slice1 = (slice(None),) * axis + (slice(1, None),)
     slice2 = (slice(None),) * axis + (slice(None, -1),)
     dx = x[x_sl1] - x[x_sl2]
+    y = _promote_for_trapezoid(y, dx)
     integrand = dx * 0.5 * (y[tuple(slice1)] + y[tuple(slice2)])
     return sum(integrand, axis=axis, skipna=False)
 
@@ -237,6 +250,7 @@ def cumulative_trapezoid(y, x, axis):
     slice1 = (slice(None),) * axis + (slice(1, None),)
     slice2 = (slice(None),) * axis + (slice(None, -1),)
     dx = x[x_sl1] - x[x_sl2]
+    y = _promote_for_trapezoid(y, dx)
     integrand = dx * 0.5 * (y[tuple(slice1)] + y[tuple(slice2)])
 
     # Pad so that 'axis' has same length in result as it did in y
